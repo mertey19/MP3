@@ -36,7 +36,7 @@ export function SearchView() {
 
     searchAllProviders(trimmed, controller.signal)
       .then((outcome) => {
-        if (controller.signal.aborted) return; // ignore stale results
+        if (controller.signal.aborted) return;
         setResults(outcome.tracks);
         setFailed(outcome.failed);
         setStatus(outcome.tracks.length ? 'success' : 'empty');
@@ -52,7 +52,7 @@ export function SearchView() {
   return (
     <div className="mx-auto max-w-4xl px-4 pb-8 pt-6 sm:px-6">
       <header className="mb-6">
-        <h1 className="mb-4 text-2xl font-bold tracking-tight">Search</h1>
+        <h1 className="mb-4 text-2xl font-bold tracking-tight">Ara</h1>
         <SearchBar value={query} onChange={setQuery} autoFocus />
       </header>
 
@@ -60,8 +60,7 @@ export function SearchView() {
         <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/10 px-3 py-2.5 text-sm text-amber-200/90">
           <WifiOff className="h-4 w-4 shrink-0" />
           <span>
-            {failed.join(', ')} {failed.length === 1 ? 'is' : 'are'} unavailable right now — showing
-            results from other sources.
+            {failed.join(', ')} şu an yanıt vermiyor — sonuçlar diğer kaynaklardan gösteriliyor.
           </span>
         </div>
       )}
@@ -71,16 +70,16 @@ export function SearchView() {
       {status === 'error' && (
         <EmptyState
           icon={AlertCircle}
-          title="Something went wrong"
-          description="The search service could not be reached. Check your connection and try again."
+          title="Bir şeyler ters gitti"
+          description="Arama servisine ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin."
         />
       )}
 
       {status === 'empty' && (
         <EmptyState
           icon={SearchX}
-          title={`No results for “${query.trim()}”`}
-          description="Try a shorter query (e.g. artist name only), check spelling, or add your MP3 under Local Files — uploaded tracks are searchable here too."
+          title={`“${query.trim()}” için sonuç yok`}
+          description="Daha kısa bir arama deneyin (ör. sadece sanatçı adı), yazımı kontrol edin veya MP3 dosyanızı Yerel Dosyalar’a ekleyin."
         />
       )}
 
@@ -88,7 +87,7 @@ export function SearchView() {
         <section className="animate-fade-in">
           <div className="mb-3 flex items-center justify-between">
             <p className="text-sm text-ink-soft">
-              {results.length} result{results.length === 1 ? '' : 's'}
+              {results.length} sonuç
             </p>
             <button
               type="button"
@@ -96,7 +95,7 @@ export function SearchView() {
               className="focus-ring inline-flex items-center gap-2 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-strong"
             >
               <Play className="h-4 w-4 fill-current" />
-              Play all
+              Tümünü çal
             </button>
           </div>
           <div className="space-y-1">
@@ -112,11 +111,11 @@ export function SearchView() {
           <div className="mb-3 flex items-center gap-2 text-ink-soft">
             <Sparkles className="h-4 w-4 text-brand-soft" />
             <h2 className="text-sm font-semibold uppercase tracking-wide">
-              Royalty-free starters
+              Telifsiz başlangıç parçaları
             </h2>
           </div>
           <p className="mb-4 text-sm text-ink-soft">
-            Search any song above, or press play on these license-free tracks to try the player.
+            Yukarıdan herhangi bir şarkı arayın veya oynatıcıyı denemek için bu parçalara basın.
           </p>
           {featured.length ? (
             <div className="space-y-1">
@@ -125,7 +124,7 @@ export function SearchView() {
               ))}
             </div>
           ) : (
-            <EmptyState icon={Music4} title="Nothing to show yet" />
+            <EmptyState icon={Music4} title="Henüz gösterilecek bir şey yok" />
           )}
         </section>
       )}

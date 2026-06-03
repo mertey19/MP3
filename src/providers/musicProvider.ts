@@ -2,7 +2,10 @@ import type { Track } from '../types/Track';
 import { itunesProvider } from './itunesProvider';
 import { localSearchProvider } from './localSearchProvider';
 import { freeMusicProvider } from './mockProvider';
-import { matchScore } from '../utils/searchMatch';
+import { matchScore, foldSearchText } from '../utils/searchMatch';
+
+/** Cap on returned results so the UI stays focused after merging storefronts. */
+const MAX_RESULTS = 60;
 
 /**
  * A music provider knows how to turn a text query into normalized `Track`s.
@@ -44,7 +47,9 @@ export async function searchAllProviders(
 ): Promise<SearchOutcome> {
   const trimmed = query.trim();
   if (!trimmed) return { tracks: [], failed: [] };
-  const activeProviders = isAppleLookupQuery(trimmed) ? [itunesProvider] : providers;
+
+  const appleOnly = isAppleLookupQuery(trimmed);
+  const activeProviders = appleOnly ? [itunesProvider] : providers;
 
   const settled = await Promise.allSettled(
     activeProviders.map((provider) => provider.search(trimmed, signal)),
@@ -62,8 +67,8 @@ export async function searchAllProviders(
         tracks.push(track);
       }
     } else if (outcome.reason?.name !== 'AbortError') {
-      failed.push(activeProviders[index].name);
-      console.warn(`[search] ${activeProviders[index].name} failed:`, outcome.reason);
+      failed.push(activeProviders[index]!.name);
+      console.warn(`[search] ${activeProviders[index]!.name} failed:`, outcome.reason);
     }
   });
 
@@ -71,5 +76,25 @@ export async function searchAllProviders(
     (a, b) => matchScore(b, trimmed) - matchScore(a, trimmed),
   );
 
-  return { tracks: ranked, failed };
+  // Collapse the same song returned by multiple storefronts (keeping the best
+  // ranked position), preferring a copy that can actually be streamed.
+  const byKey = new Map<string, Track>();
+  for (const track of ranked) {
+    const key = foldSearchText(`${track.title} ${track.artist}`).trim();
+    const existing = byKey.get(key);
+    if (!existing) {
+      byKey.set(key, track);
+    } else if (!existing.previewUrl && track.previewUrl) {
+      byKey.set(key, track);
+    }
+  }
+  const deduped = [...byKey.values()].slice(0, MAX_RESULTS);
+
+  const itunesCount = ranked.filter((t) => t.source === 'itunes').length;
+  const failedFiltered = failed.filter((name) => {
+    if (name !== 'iTunes') return true;
+    return itunesCount === 0;
+  });
+
+  return { tracks: deduped, failed: failedFiltered };
 }

@@ -13,6 +13,7 @@ import {
   Heart,
   ListVideo,
   Music2,
+  ChevronUp,
 } from 'lucide-react';
 import { usePlayerStore } from '../store/playerStore';
 import { usePlaylistStore } from '../store/playlistStore';
@@ -44,6 +45,7 @@ export function PlayerBar() {
 
   const queueOpen = useUiStore((s) => s.queueOpen);
   const toggleQueue = useUiStore((s) => s.toggleQueue);
+  const setNowPlaying = useUiStore((s) => s.setNowPlaying);
 
   const track = queue[currentIndex];
   const isFavorite = usePlaylistStore((s) => (track ? s.favorites.some((t) => t.id === track.id) : false));
@@ -71,26 +73,39 @@ export function PlayerBar() {
       <div className="grid grid-cols-[1fr_auto] items-center gap-3 px-3 py-2.5 md:grid-cols-3 md:px-4 md:py-3">
         {/* Track info */}
         <div className="flex min-w-0 items-center gap-3">
-          {hasTrack ? (
-            <CoverArt
-              src={track.artworkUrl}
-              seed={track.id + track.title}
-              className="h-12 w-12 rounded-lg"
-              iconClassName="h-5 w-5"
-            />
-          ) : (
-            <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-surface-hover">
-              <Music2 className="h-5 w-5 text-ink-faint" />
+          <button
+            type="button"
+            onClick={() => hasTrack && setNowPlaying(true)}
+            disabled={!hasTrack}
+            aria-label="Tam ekran oynatıcıyı aç"
+            className="focus-ring group flex min-w-0 items-center gap-3 rounded-lg text-left disabled:cursor-default"
+          >
+            {hasTrack ? (
+              <div className="relative shrink-0">
+                <CoverArt
+                  src={track.artworkUrl}
+                  seed={track.id + track.title}
+                  className="h-12 w-12 rounded-lg"
+                  iconClassName="h-5 w-5"
+                />
+                <span className="absolute inset-0 hidden items-center justify-center rounded-lg bg-black/45 group-hover:flex">
+                  <ChevronUp className="h-5 w-5 text-white" />
+                </span>
+              </div>
+            ) : (
+              <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-surface-hover">
+                <Music2 className="h-5 w-5 text-ink-faint" />
+              </div>
+            )}
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium text-ink">
+                {hasTrack ? track.title : 'Çalan parça yok'}
+              </p>
+              <p className="truncate text-xs text-ink-soft">
+                {hasTrack ? track.artist : 'Bir şey arayıp oynatın'}
+              </p>
             </div>
-          )}
-          <div className="min-w-0">
-            <p className="truncate text-sm font-medium text-ink">
-              {hasTrack ? track.title : 'Nothing playing'}
-            </p>
-            <p className="truncate text-xs text-ink-soft">
-              {hasTrack ? track.artist : 'Search and press play'}
-            </p>
-          </div>
+          </button>
           {hasTrack && (
             <button
               type="button"

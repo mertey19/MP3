@@ -9,19 +9,20 @@ import {
 
 /**
  * iTunes Search API — free, key-less, CORS-enabled. Provides official
- * 30-second preview streams plus rich metadata. This is fully legal:
- * Apple publishes these previews for exactly this kind of use.
+ * 30-second preview streams plus rich metadata.
  *
  * Docs: https://developer.apple.com/library/archive/documentation/AudioVideo/Conceptual/iTuneSearchAPI
  */
 
-const ENDPOINT = 'https://itunes.apple.com/search';
-const LOOKUP_ENDPOINT = 'https://itunes.apple.com/lookup';
+const ITUNES_ORIGIN = import.meta.env.DEV ? '/itunes-api' : 'https://itunes.apple.com';
+const ENDPOINT = `${ITUNES_ORIGIN}/search`;
+const LOOKUP_ENDPOINT = `${ITUNES_ORIGIN}/lookup`;
 const MAX_SEARCH_LIMIT = 200;
 const PRIMARY_STOREFRONTS = ['US', 'TR'];
 const GLOBAL_STOREFRONTS = ['GB', 'CA', 'AU', 'DE', 'FR', 'IT', 'ES', 'JP', 'KR', 'BR', 'MX', 'IN'];
 const LOOKUP_STOREFRONTS = ['US', 'TR'];
 const MAX_RETURNED_TRACKS = 300;
+const SEARCH_CONCURRENCY = 2;
 
 /** Ben Fero — Motivasyon (TR). iTunes Search often omits this track for common queries. */
 const BEN_FERO_MOTIVASYON_ID = 1451258801;
@@ -54,7 +55,6 @@ interface AppleLookupTargets {
   albumIds: number[];
 }
 
-/** Upgrade the default 100px artwork URL to a crisp 300px version. */
 function upgradeArtwork(url: string | undefined): string {
   if (!url) return '';
   return url.replace('100x100bb', '300x300bb');
@@ -81,7 +81,6 @@ function uniqueNumbers(values: number[]): number[] {
   return [...new Set(values.filter((value) => Number.isFinite(value)))];
 }
 
-/** Parse Apple Music/iTunes URLs or bare numeric IDs from a search box paste. */
 function parseAppleLookupTargets(query: string): AppleLookupTargets {
   const trimmed = query.trim();
   const trackIds: number[] = [];
@@ -98,6 +97,9 @@ function parseAppleLookupTargets(query: string): AppleLookupTargets {
 
   const albumMatch = trimmed.match(/(?:music|itunes)\.apple\.com\/[^/?#]+\/album\/[^/?#]+\/(\d+)/i);
   if (albumMatch) albumIds.push(Number(albumMatch[1]));
+
+  const artistMatch = trimmed.match(/(?:music|itunes)\.apple\.com\/[^/?#]+\/artist\/[^/?#]+\/(\d+)/i);
+  if (artistMatch) trackIds.push(Number(artistMatch[1]));
 
   const trackParam = trimmed.match(/[?&]i=(\d+)/i);
   if (trackParam) trackIds.push(Number(trackParam[1]));
@@ -124,7 +126,6 @@ function wantsBenFeroMotivasyon(query: string): boolean {
   return tokens.length === 1 && tokens[0]!.startsWith('motiv');
 }
 
-/** Last-resort metadata when lookup/search APIs are unreachable. */
 function benFeroMotivasyonCurated(): Track {
   return {
     id: `itunes-${BEN_FERO_MOTIVASYON_ID}`,
@@ -217,6 +218,7 @@ async function fetchLookup(
   }
 
   const response = await fetch(`${LOOKUP_ENDPOINT}?${params.toString()}`, { signal });
+  if (response.status === 403) return [];
   if (!response.ok) {
     throw new Error(`iTunes lookup failed: ${response.status}`);
   }
@@ -248,6 +250,20 @@ async function fetchSupplementalLookups(
     .flatMap((result) => result.value);
 }
 
+async function runSearchPlans(
+  plans: ItunesQuery[],
+  signal?: AbortSignal,
+): Promise<PromiseSettledResult<Track[]>[]> {
+  const results: PromiseSettledResult<Track[]>[] = [];
+  for (let i = 0; i < plans.length; i += SEARCH_CONCURRENCY) {
+    if (signal?.aborted) break;
+    const chunk = plans.slice(i, i + SEARCH_CONCURRENCY);
+    const settled = await Promise.allSettled(chunk.map((plan) => fetchItunes(plan, signal)));
+    results.push(...settled);
+  }
+  return results;
+}
+
 async function fetchItunes(
   { term, country, limit = 25 }: ItunesQuery,
   signal?: AbortSignal,
@@ -261,6 +277,7 @@ async function fetchItunes(
   if (country) params.set('country', country);
 
   const response = await fetch(`${ENDPOINT}?${params.toString()}`, { signal });
+  if (response.status === 403) return [];
   if (!response.ok) {
     throw new Error(`iTunes request failed: ${response.status}`);
   }
@@ -279,9 +296,7 @@ export const itunesProvider: MusicProvider = {
     const queryPlans = buildQueries(trimmed);
     const lookupTargets = supplementalLookupTargets(trimmed);
 
-    const searchSettled = await Promise.allSettled(
-      queryPlans.map((plan) => fetchItunes(plan, signal)),
-    );
+    const searchSettled = await runSearchPlans(queryPlans, signal);
     const searchFailures = searchSettled.filter(
       (result): result is PromiseRejectedResult => result.status === 'rejected',
     );
@@ -314,7 +329,7 @@ export const itunesProvider: MusicProvider = {
       merged.unshift(curated);
     }
 
-    if (merged.length === 0 && searchFailures.length === searchSettled.length) {
+    if (merged.length === 0 && searchFailures.length === searchSettled.length && searchSettled.length > 0) {
       throw searchFailures[0]?.reason ?? new Error('iTunes search failed');
     }
 

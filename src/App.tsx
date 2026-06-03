@@ -5,6 +5,7 @@ import { Sidebar } from './components/Sidebar';
 import { Topbar } from './components/Topbar';
 import { PlayerBar } from './components/PlayerBar';
 import { Queue } from './components/Queue';
+import { NowPlaying } from './components/NowPlaying';
 import { Toaster } from './components/Toaster';
 import { SearchView } from './components/SearchView';
 import { LibraryView } from './components/LibraryView';
@@ -46,6 +47,7 @@ export default function App() {
       </div>
 
       <PlayerBar />
+      <NowPlaying />
       <Toaster />
     </div>
   );

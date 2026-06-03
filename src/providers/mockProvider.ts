@@ -99,6 +99,23 @@ export const freeMusicProvider: MusicProvider = {
   id: 'free',
   name: 'Free',
   async search(query) {
-    return filterAndRankTracks(CATALOG, query);
+    const trimmed = query.trim();
+    if (!trimmed) return [];
+
+    const ranked = filterAndRankTracks(CATALOG, trimmed);
+    const seen = new Set<string>();
+    const out: Track[] = [];
+    for (const track of ranked) {
+      if (seen.has(track.id)) continue;
+      seen.add(track.id);
+      out.push(track);
+    }
+    // Always append full demo catalog so generic searches still have playable MP3s.
+    for (const track of CATALOG) {
+      if (seen.has(track.id)) continue;
+      seen.add(track.id);
+      out.push(track);
+    }
+    return out;
   },
 };

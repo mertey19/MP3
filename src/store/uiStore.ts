@@ -15,11 +15,14 @@ interface UiState {
   activePlaylistId: string | null;
   queueOpen: boolean;
   mobileNavOpen: boolean;
+  nowPlayingOpen: boolean;
   toasts: Toast[];
 
   navigate: (view: View, playlistId?: string | null) => void;
   toggleQueue: () => void;
   setMobileNav: (open: boolean) => void;
+  toggleNowPlaying: () => void;
+  setNowPlaying: (open: boolean) => void;
 
   addToast: (message: string, type?: ToastType) => void;
   removeToast: (id: string) => void;
@@ -30,6 +33,7 @@ export const useUiStore = create<UiState>((set, get) => ({
   activePlaylistId: null,
   queueOpen: false,
   mobileNavOpen: false,
+  nowPlayingOpen: false,
   toasts: [],
 
   navigate: (view, playlistId = null) =>
@@ -38,6 +42,10 @@ export const useUiStore = create<UiState>((set, get) => ({
   toggleQueue: () => set((state) => ({ queueOpen: !state.queueOpen })),
 
   setMobileNav: (open) => set({ mobileNavOpen: open }),
+
+  toggleNowPlaying: () => set((state) => ({ nowPlayingOpen: !state.nowPlayingOpen })),
+
+  setNowPlaying: (open) => set({ nowPlayingOpen: open }),
 
   addToast: (message, type = 'info') => {
     const id = crypto.randomUUID();
